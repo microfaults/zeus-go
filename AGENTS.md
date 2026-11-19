@@ -4,7 +4,7 @@ Load generator (execution plane) of faults-lab. On manteion's command it runs wo
 
 ## Workspace
 
-<!-- Shared by the AGENTS.md of all five faults-lab repos; keep the copies in sync. Last verified 2026-11-16. -->
+<!-- Shared by the AGENTS.md of all five faults-lab repos; keep the copies in sync. Last verified 2026-11-18. -->
 Five sibling git repos are checked out side by side in one workspace folder, written `faults-lab/` below (the folder itself is not a repo):
 
 - `atropos-go`: Go SDK embedded in each service (faults, cache-box record/replay, OTel), plus the `atroposd` sidecar and the `atropos-agent` node agent.
@@ -17,7 +17,7 @@ zeus sends load to the bed. Each bed service embeds atropos, and every atropos i
 
 Default checkouts lag by months. Before reading code, run `git worktree list` and `git branch -a --sort=-committerdate` and work in the newest tree. On 2026-11-16 those were: atropos-go `feat/atroposd` in `atropos-go/.claude/worktrees/elated-shannon-771fa0`; manteion-go and service-beds `feat/atropos-daemon` in `worktrees/manteion-atropos-daemon` and `worktrees/service-beds-atropos-daemon`; zeus-go `develop` in its main checkout; manteion-ui `mock-mode` in `manteion-ui/.claude/worktrees/mock-mode`. None of them was merged yet.
 
-The lab is a single-node k3s on a home-LAN box at `10.0.0.250` (manteion, Postgres, the Go bed, Prometheus, an OTel collector agent). The owner's Mac runs zeus, the gateway collector, Tempo, Loki and Grafana. The UCSC VMs (vm1, vm2, `2262-cse115b-0*.be.ucsc.edu`) are retired, so docs, manifests and scripts that name them describe history. The box is unreachable off that LAN: run `nc -z -G 5 10.0.0.250 22` before any deploy step, and check on the host what is actually deployed.
+The lab is a single-node k3s on a home-LAN box at `10.0.0.250`. Since 2026-11-18 the lab runs there in namespace `faults-lab`: manteion with Postgres, zeus, the lean Go bed (service-beds overlay `demo`), Prometheus and an OTel collector agent, deployed only with service-beds' `scripts/lab-up.sh`. zeus runs in the cluster, not on the owner's Mac; Tempo, Loki and Grafana are not deployed. ssh works as a normal user (`<user>@10.0.0.250`, key auth) with no sudo, and kubectl works for that user. The box also runs the owner's unrelated services; leave everything outside `faults-lab` alone. The UCSC VMs (vm1, vm2, `2262-cse115b-0*.be.ucsc.edu`) are retired, so docs, manifests and scripts that name them describe history. The box is unreachable off that LAN: run `nc -z -G 5 10.0.0.250 22` before any deploy step, and check on the host what is actually deployed.
 
 The cross-repo knowledge base is `faults-lab/docs` (not under git). `research/` is still valid background. `ONBOARDING-TLDR.md`, `STATUS-2026-08-19.md`, `design/DESIGN-CALLS-cachebox-2026-07-30.md` and the generated `api/` pages predate the pull-based desired-state protocol and the new host; read them as history.
 
@@ -55,7 +55,7 @@ go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k
 - `RunStats.variant_distribution` and the attack result's `service` are never filled.
 - Nothing calls `service-beds/scripts/reset-online-boutique-state.sh` between phases, whatever older docs say.
 - `GET /api/v1/metrics` (`zeus_*`) is not scraped by the lab's Prometheus.
-- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.0`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys. The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
+- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.0`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys, and is the only way to deploy these manifests (a direct `kubectl apply -k` deploys an untagged image that cannot be pulled). The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
 - `docs/api-contract.md` is wrong in places (the SSE types, stats on stop, `ttl_s: 0`, the stats shape). The code is authoritative.
 
 ## Conventions
