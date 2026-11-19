@@ -4,6 +4,9 @@ metadata:
   name: zeus
 spec:
   replicas: 1
+  # zeus keeps all state in memory; never run two at once.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: zeus
@@ -14,10 +17,9 @@ spec:
     spec:
       containers:
         - name: zeus
-          # SHA-pinned for provenance: maps the running container to a specific
-          # zeus-go commit (= git tag v0.0.9). Built locally on VM2 (no registry),
-          # so pull policy is IfNotPresent — never reach out to docker.io.
-          image: zeus:ad2b8de
+          # Bare name: the lab build (service-beds/scripts/lab-up.sh) sets the
+          # tag. There is no registry, so never pull.
+          image: zeus
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -26,17 +28,60 @@ spec:
               value: ":8080"
           resources:
             requests:
-              cpu: 100m
-              memory: 64Mi
-            limits:
               cpu: 500m
               memory: 256Mi
+            limits:
+              cpu: 950m
+              memory: 1Gi
           readinessProbe:
             httpGet:
               path: /api/v1/status
               port: 8080
             initialDelaySeconds: 2
             periodSeconds: 5
+        # Re-creates the demo dataset and registers the demo workflow after any
+        # zeus restart (see bootstrap.sh). Same image, so curl, jq and
+        # gen-dataset match the zeus it talks to.
+        - name: bootstrap
+          image: zeus
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/bootstrap/bootstrap.sh"]
+          env:
+            - name: ZEUS_URL
+              value: "http://127.0.0.1:8080"
+            - name: MANTEION_URL
+              value: "http://manteion:8080"
+            - name: DATASET_NAME
+              value: "demo-products"
+            - name: DATASET_USERS
+              value: "50"
+            - name: DATASET_TTL_S
+              value: "31536000"
+            - name: WORKFLOW_ID
+              value: "demo-browse"
+            - name: WORKFLOW_FILE
+              value: "/k6/flows/online-boutique/browse.json"
+            - name: WORKFLOW_BASE_URL
+              value: "http://frontend:80"
+            - name: WORKFLOW_THINK_SCALE
+              value: "0.25"
+            - name: INTERVAL_S
+              value: "30"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: zeus-bootstrap
 ---
 apiVersion: v1
 kind: Service

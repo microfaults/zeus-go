@@ -1,6 +1,6 @@
 # zeus-go
 
-Load generator (execution plane) of faults-lab. On manteion's command it runs workflow runs, each a supervised k6 subprocess walking a DSL v2 flow at a constant arrival rate, and fires vegeta attacks at single endpoints. All state is in memory; it runs on the owner's Mac.
+Load generator (execution plane) of faults-lab. On manteion's command it runs workflow runs, each a supervised k6 subprocess walking a DSL v2 flow at a constant arrival rate, and fires vegeta attacks at single endpoints. All state is in memory. It runs in namespace `faults-lab` on the lab box (`kubernetes-manifests/`), next to a `bootstrap` container that re-creates the `demo-products` dataset and registers manteion's `demo-browse` workflow after any zeus restart (`kubernetes-manifests/bootstrap.sh`).
 
 ## Workspace
 
@@ -55,7 +55,7 @@ go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k
 - `RunStats.variant_distribution` and the attack result's `service` are never filled.
 - Nothing calls `service-beds/scripts/reset-online-boutique-state.sh` between phases, whatever older docs say.
 - `GET /api/v1/metrics` (`zeus_*`) is not scraped by the lab's Prometheus.
-- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.0`, and the engine assets need 0.55 or newer. The image tag in `kubernetes-manifests/zeus.yaml` is an old pin.
+- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.0`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys. The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
 - `docs/api-contract.md` is wrong in places (the SSE types, stats on stop, `ttl_s: 0`, the stats shape). The code is authoritative.
 
 ## Conventions

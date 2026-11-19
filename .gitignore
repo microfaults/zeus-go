@@ -5,3 +5,6 @@
 
 /zeus
 /gen-dataset
+
+# Staged by the lab image build (go mod vendor from a file GOPROXY); never committed.
+/vendor/

@@ -1,4 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: faults-lab
 resources:
   - zeus.yaml
+# The hash suffix stays on, so editing bootstrap.sh renames the ConfigMap and
+# rolls the zeus pod.
+configMapGenerator:
+  - name: zeus-bootstrap
+    files:
+      - bootstrap.sh
