@@ -24,11 +24,12 @@ type ndjsonLine struct {
 // of rows to the corresponding pool in the dataset identified by datasetID.
 // Each line must be: {"pool":"<name>","rows":[{...},...]}
 //
-// A line that is valid JSON but has the wrong shape (a field of the wrong type,
-// a missing pool name) is recorded in Errors and skipped, and the ingest goes
-// on. Any other decode error (a line that is not JSON, a truncated last line, a
-// failed read) is recorded in Errors and ends the ingest: no line after it is
-// ingested, and rows from the lines before it stay in the dataset.
+// Blank lines are skipped. A line that is valid JSON but has the wrong shape (a
+// field of the wrong type, a missing pool name) is recorded in Errors and
+// skipped, and the ingest goes on. Any other decode error (a line that is not
+// JSON, such as a stray "}" or "]"; a truncated last line; a failed read) is
+// recorded in Errors and ends the ingest: no line after it is ingested, and
+// rows from the lines before it stay in the dataset.
 func IngestNDJSON(store *Store, datasetID string, reader io.Reader) (*IngestResult, error) {
 	if _, ok := store.Get(datasetID); !ok {
 		return nil, fmt.Errorf("dataset: id %q not found", datasetID)
@@ -40,15 +41,22 @@ func IngestNDJSON(store *Store, datasetID string, reader io.Reader) (*IngestResu
 
 	dec := json.NewDecoder(reader)
 	lineNum := 0
-	for dec.More() {
-		lineNum++
+	for {
 		var line ndjsonLine
-		if err := dec.Decode(&line); err != nil {
+		err := dec.Decode(&line)
+		// Decode skips blank lines and returns io.EOF only when nothing but
+		// whitespace is left. (Looping on dec.More instead stops silently at
+		// a stray "}" or "]", dropping the lines after it.)
+		if err == io.EOF {
+			break
+		}
+		lineNum++
+		if err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("line %d: %v", lineNum, err))
 			// A type error leaves the decoder after the value, so the next
 			// line can be read. Any other error sticks: every later Decode
-			// returns it again without consuming input, and More stays true,
-			// so going on would append errors until memory runs out.
+			// returns it again without consuming input, so going on would
+			// append errors until memory runs out.
 			var typeErr *json.UnmarshalTypeError
 			if errors.As(err, &typeErr) {
 				continue
