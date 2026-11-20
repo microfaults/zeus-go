@@ -768,13 +768,18 @@ paths:
     post:
       description: 'Streams NDJSON pool batches into the dataset. Each line is
 
-        {"pool":"<name>","rows":[{...},...]}. The endpoint is lenient: per-line decode
+        {"pool":"<name>","rows":[{...},...]}. A line with a field of the wrong type
 
-        errors are collected and returned in the response body but do not abort the
+        is reported in errors and skipped, and the ingest goes on. A line that is
+        not
 
-        ingest. The response envelope contains ingested (per-pool counts), total
+        valid JSON (a stray bracket or a truncated last line, for example) is reported
 
-        (rows accepted), and an optional errors array.'
+        in errors and ends the ingest; rows from earlier lines are kept. Both answer
+
+        200. The response envelope contains ingested (per-pool counts), total (rows
+
+        accepted), and an optional errors array.'
       parameters:
       - description: Dataset ID
         in: path

@@ -1108,7 +1108,7 @@
         },
         "/datasets/{id}/upload": {
             "post": {
-                "description": "Streams NDJSON pool batches into the dataset. Each line is\n{\"pool\":\"<name>\",\"rows\":[{...},...]}. The endpoint is lenient: per-line decode\nerrors are collected and returned in the response body but do not abort the\ningest. The response envelope contains ingested (per-pool counts), total\n(rows accepted), and an optional errors array.",
+                "description": "Streams NDJSON pool batches into the dataset. Each line is\n{\"pool\":\"<name>\",\"rows\":[{...},...]}. A line with a field of the wrong type\nis reported in errors and skipped, and the ingest goes on. A line that is not\nvalid JSON (a stray bracket or a truncated last line, for example) is reported\nin errors and ends the ingest; rows from earlier lines are kept. Both answer\n200. The response envelope contains ingested (per-pool counts), total (rows\naccepted), and an optional errors array.",
                 "parameters": [
                     {
                         "description": "Dataset ID",
