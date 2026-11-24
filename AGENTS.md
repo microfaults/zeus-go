@@ -33,13 +33,13 @@ go vet ./...
 go build ./...                  # also: make build
 go test ./...                   # also: make test
 go test -race -count=1 ./...    # CI runs this on main/develop only
-GOTOOLCHAIN=go1.25.5 make openapi   # regenerate docs/swagger.{yaml,json}
+make openapi                    # regenerate docs/swagger.{yaml,json}
 make openapi-check              # regenerate, then fail on a diff (CI gate)
 ./scripts/smoke.sh              # wire-contract smoke test against a running zeus (ZEUS=http://127.0.0.1:8080 by default)
 go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k6 0.55 or newer on PATH
 ```
 
-- `make openapi` needs `swag` v2.0.0-rc5 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc5`) and python3 with PyYAML. The `GOTOOLCHAIN` pin matters because swag rc5 cannot parse Go 1.27's standard library, which this Mac has.
+- The module targets Go 1.27 (`go 1.27.3` in `go.mod`; CI and the Dockerfile builder use `golang:1.27` images). `make openapi` needs `swag` v2.0.0-rc6 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`), built with Go 1.27 so its parser accepts the 1.27 standard library, and python3 with PyYAML.
 - Every handler needs full swag annotations (`docs/openapi-conventions.md`); CI fails when the committed spec is stale.
 - `scripts/smoke.sh`'s examples point at the retired VM IPs; pass `ZEUS` and `TARGET` explicitly.
 
@@ -55,7 +55,7 @@ go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k
 - `RunStats.variant_distribution` and the attack result's `service` are never filled.
 - Nothing calls `service-beds/scripts/reset-online-boutique-state.sh` between phases, whatever older docs say.
 - `GET /api/v1/metrics` (`zeus_*`) is not scraped by the lab's Prometheus.
-- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.0`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys, and is the only way to deploy these manifests (a direct `kubectl apply -k` deploys an untagged image that cannot be pulled). The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
+- The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.2`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys, and is the only way to deploy these manifests (a direct `kubectl apply -k` deploys an untagged image that cannot be pulled). The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
 - `docs/api-contract.md` is wrong in places (the SSE types, stats on stop, `ttl_s: 0`, the stats shape). The code is authoritative.
 
 ## Conventions

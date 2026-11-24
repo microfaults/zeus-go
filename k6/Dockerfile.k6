@@ -1,4 +1,4 @@
-FROM grafana/k6:latest
+FROM grafana/k6:0.55.2
 
 # Generic runner entry point
 COPY runner.js /scripts/runner.js

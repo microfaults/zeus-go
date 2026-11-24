@@ -112,6 +112,9 @@
                     "persona": {
                         "type": "string"
                     },
+                    "rate_rps": {
+                        "type": "number"
+                    },
                     "run_id": {
                         "type": "string"
                     },
@@ -594,6 +597,10 @@
                         "type": "array",
                         "uniqueItems": false
                     },
+                    "think_scale": {
+                        "description": "ThinkScale multiplies every persona/delay sleep in the k6 engine\n(1 = authored pacing; use e.g. 0.01 for near-zero \u2014 an explicit 0 is indistinguishable from unset on the wire). Load-profile knob: journeys\nare ~99% think-time at lab latencies, so this sets iteration duration\nand hence the VU requirement (gate G2). Omitted/0 -> engine default 1.",
+                        "type": "number"
+                    },
                     "thresholds": {
                         "additionalProperties": {
                             "items": {
@@ -664,16 +671,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/attacker.AttackConfig",
-                                        "summary": "attack",
-                                        "description": "attack configuration"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/attacker.AttackConfig",
+                                "summary": "attack",
+                                "description": "attack configuration"
                             }
                         }
                     },
@@ -895,16 +895,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.createDatasetRequest",
-                                        "summary": "body",
-                                        "description": "dataset shell"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.createDatasetRequest",
+                                "summary": "body",
+                                "description": "dataset shell"
                             }
                         }
                     },
@@ -1031,6 +1024,49 @@
                     }
                 },
                 "summary": "Get dataset",
+                "tags": [
+                    "datasets"
+                ]
+            }
+        },
+        "/datasets/{id}/content": {
+            "get": {
+                "description": "Returns the full { \"<pool>\": [rows...] } map the k6 engine consumes.",
+                "parameters": [
+                    {
+                        "description": "Dataset ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "additionalProperties": {},
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "pool -> rows"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/api.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "dataset not found"
+                    }
+                },
+                "summary": "Dataset content (engine shape)",
                 "tags": [
                     "datasets"
                 ]
@@ -1528,16 +1564,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.createWorkflowRequest",
-                                        "summary": "body",
-                                        "description": "workflow envelope"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.createWorkflowRequest",
+                                "summary": "body",
+                                "description": "workflow envelope"
                             }
                         }
                     },
@@ -1589,16 +1618,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.validateWorkflowDocRequest",
-                                        "summary": "body",
-                                        "description": "workflow envelope"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.validateWorkflowDocRequest",
+                                "summary": "body",
+                                "description": "workflow envelope"
                             }
                         }
                     },
@@ -1777,16 +1799,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.createRunRequest",
-                                        "summary": "body",
-                                        "description": "run request"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.createRunRequest",
+                                "summary": "body",
+                                "description": "run request"
                             }
                         }
                     },
@@ -1890,16 +1905,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "oneOf": [
-                                    {
-                                        "type": "object"
-                                    },
-                                    {
-                                        "$ref": "#/components/schemas/api.validateRequest",
-                                        "summary": "body",
-                                        "description": "validation request (dataset id)"
-                                    }
-                                ]
+                                "$ref": "#/components/schemas/api.validateRequest",
+                                "summary": "body",
+                                "description": "validation request (dataset id)"
                             }
                         }
                     },

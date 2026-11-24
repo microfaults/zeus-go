@@ -74,6 +74,8 @@ components:
           type: string
         persona:
           type: string
+        rate_rps:
+          type: number
         run_id:
           type: string
         vus:
@@ -396,6 +398,14 @@ components:
             type: string
           type: array
           uniqueItems: false
+        think_scale:
+          description: "ThinkScale multiplies every persona/delay sleep in the k6\
+            \ engine\n(1 = authored pacing; use e.g. 0.01 for near-zero \u2014 an\
+            \ explicit 0 is indistinguishable from unset on the wire). Load-profile\
+            \ knob: journeys\nare ~99% think-time at lab latencies, so this sets iteration\
+            \ duration\nand hence the VU requirement (gate G2). Omitted/0 -> engine\
+            \ default 1."
+          type: number
         thresholds:
           additionalProperties:
             items:
@@ -460,11 +470,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/attacker.AttackConfig'
-                description: attack configuration
-                summary: attack
+              $ref: '#/components/schemas/attacker.AttackConfig'
+              description: attack configuration
+              summary: attack
         description: attack configuration
         required: true
       responses:
@@ -628,11 +636,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/api.createDatasetRequest'
-                description: dataset shell
-                summary: body
+              $ref: '#/components/schemas/api.createDatasetRequest'
+              description: dataset shell
+              summary: body
         description: dataset shell
         required: true
       responses:
@@ -715,6 +721,33 @@ paths:
                 $ref: '#/components/schemas/api.ErrorResponse'
           description: dataset not found
       summary: Get dataset
+      tags:
+      - datasets
+  /datasets/{id}/content:
+    get:
+      description: 'Returns the full { "<pool>": [rows...] } map the k6 engine consumes.'
+      parameters:
+      - description: Dataset ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: {}
+                type: object
+          description: pool -> rows
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/api.ErrorResponse'
+          description: dataset not found
+      summary: Dataset content (engine shape)
       tags:
       - datasets
   /datasets/{id}/sample:
@@ -1098,11 +1131,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/api.createWorkflowRequest'
-                description: workflow envelope
-                summary: body
+              $ref: '#/components/schemas/api.createWorkflowRequest'
+              description: workflow envelope
+              summary: body
         description: workflow envelope
         required: true
       responses:
@@ -1232,11 +1263,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/api.createRunRequest'
-                description: run request
-                summary: body
+              $ref: '#/components/schemas/api.createRunRequest'
+              description: run request
+              summary: body
         description: run request
         required: true
       responses:
@@ -1310,11 +1339,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/api.validateRequest'
-                description: validation request (dataset id)
-                summary: body
+              $ref: '#/components/schemas/api.validateRequest'
+              description: validation request (dataset id)
+              summary: body
         description: validation request (dataset id)
         required: true
       responses:
@@ -1356,11 +1383,9 @@ paths:
         content:
           application/json:
             schema:
-              oneOf:
-              - type: object
-              - $ref: '#/components/schemas/api.validateWorkflowDocRequest'
-                description: workflow envelope
-                summary: body
+              $ref: '#/components/schemas/api.validateWorkflowDocRequest'
+              description: workflow envelope
+              summary: body
         description: workflow envelope
         required: true
       responses:

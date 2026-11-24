@@ -13,7 +13,7 @@ stages:
 # main/develop. Fast feedback on basic correctness before openapi-check runs.
 go-verify:
   stage: check
-  image: golang:1.25
+  image: golang:1.27
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -32,7 +32,7 @@ go-verify:
 
 go-race:
   stage: check
-  image: golang:1.25
+  image: golang:1.27
   variables:
     CGO_ENABLED: "1"
   rules:
@@ -47,12 +47,12 @@ go-race:
 # convention; feature branches don't pay the gate cost.
 openapi-check:
   stage: check
-  image: golang:1.25
+  image: golang:1.27
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"'
   before_script:
     - apt-get update -qq && apt-get install -y -qq python3 python3-yaml
-    - go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc5
+    - go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6
     - export PATH=$PATH:$(go env GOPATH)/bin
   script:
     - make openapi-check
