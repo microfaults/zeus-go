@@ -432,10 +432,20 @@
             },
             "stats.RunStats": {
                 "properties": {
+                    "active_vus": {
+                        "description": "ActiveVUs is k6's last reported VU count (interim snapshots only;\n0 in final snapshots).",
+                        "type": "integer"
+                    },
                     "duration": {
-                        "$ref": "#/components/schemas/time.Duration"
+                        "$ref": "#/components/schemas/time.Duration",
+                        "description": "Duration is the run's elapsed time so far, in nanoseconds."
+                    },
+                    "final": {
+                        "description": "Final is false for an interim snapshot (refreshed every few seconds\nwhile the run is in flight) and true once the run is terminal and the\nsnapshot will not change again.",
+                        "type": "boolean"
                     },
                     "finalized_at": {
+                        "description": "FinalizedAt is set on final snapshots only.",
                         "type": "string"
                     },
                     "iterations": {
@@ -462,13 +472,23 @@
                     "run_id": {
                         "type": "string"
                     },
+                    "source": {
+                        "description": "Source is SourceSummary or SourceStream.",
+                        "type": "string"
+                    },
                     "status": {
+                        "description": "Status is the run's status when the snapshot was taken.",
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "description": "UpdatedAt is when this snapshot was taken.",
                         "type": "string"
                     },
                     "variant_distribution": {
                         "additionalProperties": {
                             "type": "integer"
                         },
+                        "description": "VariantDistribution is reserved: the k6 engine does not report variant\npicks, so it is always null.",
                         "type": "object"
                     },
                     "workflow_id": {
@@ -1331,7 +1351,7 @@
         },
         "/runs/{run_id}": {
             "delete": {
-                "description": "Transitions a non-terminal run to \"stopped\". Refuses with 409 when the run is\nalready in a terminal state (completed/stopped/failed/rejected). On success,\nPrometheus per-run label series are pruned and SSE subscribers are closed.",
+                "description": "Transitions a non-terminal run to \"stopped\" and kills its k6 process. Refuses\nwith 409 when the run is already in a terminal state\n(completed/stopped/failed/rejected). The stats gathered up to the stop are kept:\nGET /runs/{run_id}/stats then serves a final snapshot (status \"stopped\",\nsource \"k6_stream\") built from k6's live output; k6 writes no summary export\nwhen killed. The run's Prometheus series keep their last values. The event\nstream closes after the final stats.snapshot event.",
                 "parameters": [
                     {
                         "description": "Run ID",
@@ -1415,21 +1435,13 @@
         },
         "/runs/{run_id}/events": {
             "get": {
-                "description": "Server-Sent Events stream of run lifecycle and per-step events. Event types\nemitted: step.ok, step.drop, iteration.done, phase.transition. Used by manteion\nfor live dashboards; not the canonical aggregated stats source. The Last-Event-ID\nheader is reserved for future resumable-stream support; the current handler does\nnot parse it (subscriber starts at the live edge).",
+                "description": "Server-Sent Events stream of a run's progress. Event types emitted:\nrun.state (data {run_id, status, detail}) on every status change, and\nstats.snapshot (data: the same document as GET /runs/{run_id}/stats) at least\nevery 5 seconds while the run is in flight plus a final one when it ends. On\nconnect the stream first sends the run's current run.state (and its latest\nstats.snapshot, if any). A comment heartbeat (\": heartbeat\") goes out at least\nevery 15 seconds. The stream stays open for the whole run, whatever its length,\nand closes once the run is terminal (immediately, for a run that already is).\nEvents carry no id; the Last-Event-ID header is not honored (a subscriber starts\nat the live edge). Used by manteion for live dashboards; poll\nGET /runs/{run_id}/stats for the authoritative final numbers.",
                 "parameters": [
                     {
                         "description": "Run ID",
                         "in": "path",
                         "name": "run_id",
                         "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Last event ID for resumable stream (reserved; not yet honored)",
-                        "in": "header",
-                        "name": "Last-Event-ID",
                         "schema": {
                             "type": "string"
                         }
@@ -1475,7 +1487,7 @@
         },
         "/runs/{run_id}/stats": {
             "get": {
-                "description": "Returns the finalized RunStats snapshot for a run. While the run is still in\nflight (or finished without a snapshot persisted), responds 200 with a minimal\nenvelope { \"run_id\": ..., \"status\": \"no stats available yet\" } instead of 404.\nThe handler is tagged \"metrics\" rather than \"runs\" because it serves aggregate\nnumbers, not run-document state.",
+                "description": "Returns the run's RunStats snapshot. While the run is in flight the snapshot is\ninterim (\"final\": false, \"source\": \"k6_stream\"): counts and latency percentiles\nso far, aggregated by zeus from k6's live output and refreshed at least every\n5 seconds (stream percentiles are approximate, within ~1%). Once the run is\nterminal the snapshot is final (\"final\": true): for a run k6 finished\n(\"completed\") the numbers come from k6's summary export (\"source\": \"k6_summary\");\nfor a stopped or failed run they are the stream totals gathered up to the end\n(\"source\": \"k6_stream\"). The final snapshot can trail the terminal status by\na moment, so poll until \"final\" is true. Before any snapshot exists (the run\nhas not started k6, or never did) the response is 200 with a minimal envelope\n{ \"run_id\": ..., \"status\": \"no stats available yet\" }. Tagged \"metrics\" rather\nthan \"runs\" because it serves aggregate numbers, not run-document state.",
                 "parameters": [
                     {
                         "description": "Run ID",

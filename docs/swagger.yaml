@@ -284,9 +284,25 @@ components:
       type: object
     stats.RunStats:
       properties:
+        active_vus:
+          description: 'ActiveVUs is k6''s last reported VU count (interim snapshots
+            only;
+
+            0 in final snapshots).'
+          type: integer
         duration:
           $ref: '#/components/schemas/time.Duration'
+          description: Duration is the run's elapsed time so far, in nanoseconds.
+        final:
+          description: 'Final is false for an interim snapshot (refreshed every few
+            seconds
+
+            while the run is in flight) and true once the run is terminal and the
+
+            snapshot will not change again.'
+          type: boolean
         finalized_at:
+          description: FinalizedAt is set on final snapshots only.
           type: string
         iterations:
           type: integer
@@ -304,11 +320,22 @@ components:
           type: integer
         run_id:
           type: string
+        source:
+          description: Source is SourceSummary or SourceStream.
+          type: string
         status:
+          description: Status is the run's status when the snapshot was taken.
+          type: string
+        updated_at:
+          description: UpdatedAt is when this snapshot was taken.
           type: string
         variant_distribution:
           additionalProperties:
             type: integer
+          description: 'VariantDistribution is reserved: the k6 engine does not report
+            variant
+
+            picks, so it is always null.'
           type: object
         workflow_id:
           type: string
@@ -944,12 +971,21 @@ paths:
       - runs
   /runs/{run_id}:
     delete:
-      description: 'Transitions a non-terminal run to "stopped". Refuses with 409
-        when the run is
+      description: 'Transitions a non-terminal run to "stopped" and kills its k6 process.
+        Refuses
 
-        already in a terminal state (completed/stopped/failed/rejected). On success,
+        with 409 when the run is already in a terminal state
 
-        Prometheus per-run label series are pruned and SSE subscribers are closed.'
+        (completed/stopped/failed/rejected). The stats gathered up to the stop are
+        kept:
+
+        GET /runs/{run_id}/stats then serves a final snapshot (status "stopped",
+
+        source "k6_stream") built from k6''s live output; k6 writes no summary export
+
+        when killed. The run''s Prometheus series keep their last values. The event
+
+        stream closes after the final stats.snapshot event.'
       parameters:
       - description: Run ID
         in: path
@@ -1001,27 +1037,34 @@ paths:
       - runs
   /runs/{run_id}/events:
     get:
-      description: 'Server-Sent Events stream of run lifecycle and per-step events.
-        Event types
+      description: 'Server-Sent Events stream of a run''s progress. Event types emitted:
 
-        emitted: step.ok, step.drop, iteration.done, phase.transition. Used by manteion
+        run.state (data {run_id, status, detail}) on every status change, and
 
-        for live dashboards; not the canonical aggregated stats source. The Last-Event-ID
+        stats.snapshot (data: the same document as GET /runs/{run_id}/stats) at least
 
-        header is reserved for future resumable-stream support; the current handler
-        does
+        every 5 seconds while the run is in flight plus a final one when it ends.
+        On
 
-        not parse it (subscriber starts at the live edge).'
+        connect the stream first sends the run''s current run.state (and its latest
+
+        stats.snapshot, if any). A comment heartbeat (": heartbeat") goes out at least
+
+        every 15 seconds. The stream stays open for the whole run, whatever its length,
+
+        and closes once the run is terminal (immediately, for a run that already is).
+
+        Events carry no id; the Last-Event-ID header is not honored (a subscriber
+        starts
+
+        at the live edge). Used by manteion for live dashboards; poll
+
+        GET /runs/{run_id}/stats for the authoritative final numbers.'
       parameters:
       - description: Run ID
         in: path
         name: run_id
         required: true
-        schema:
-          type: string
-      - description: Last event ID for resumable stream (reserved; not yet honored)
-        in: header
-        name: Last-Event-ID
         schema:
           type: string
       responses:
@@ -1048,17 +1091,32 @@ paths:
       - runs
   /runs/{run_id}/stats:
     get:
-      description: 'Returns the finalized RunStats snapshot for a run. While the run
-        is still in
+      description: 'Returns the run''s RunStats snapshot. While the run is in flight
+        the snapshot is
 
-        flight (or finished without a snapshot persisted), responds 200 with a minimal
+        interim ("final": false, "source": "k6_stream"): counts and latency percentiles
 
-        envelope { "run_id": ..., "status": "no stats available yet" } instead of
-        404.
+        so far, aggregated by zeus from k6''s live output and refreshed at least every
 
-        The handler is tagged "metrics" rather than "runs" because it serves aggregate
+        5 seconds (stream percentiles are approximate, within ~1%). Once the run is
 
-        numbers, not run-document state.'
+        terminal the snapshot is final ("final": true): for a run k6 finished
+
+        ("completed") the numbers come from k6''s summary export ("source": "k6_summary");
+
+        for a stopped or failed run they are the stream totals gathered up to the
+        end
+
+        ("source": "k6_stream"). The final snapshot can trail the terminal status
+        by
+
+        a moment, so poll until "final" is true. Before any snapshot exists (the run
+
+        has not started k6, or never did) the response is 200 with a minimal envelope
+
+        { "run_id": ..., "status": "no stats available yet" }. Tagged "metrics" rather
+
+        than "runs" because it serves aggregate numbers, not run-document state.'
       parameters:
       - description: Run ID
         in: path
