@@ -45,8 +45,9 @@ go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k
 
 ## Where the code misleads
 
-- Only `run.state` events are published on `GET /api/v1/runs/{id}/events`. The `step.ok`, `step.drop`, `iteration.done` and `stats.snapshot` types named in `internal/sse/broker.go` and `docs/api-contract.md` are never emitted.
-- Run stats exist only after k6 exits (parsed from `--summary-export`); there are no mid-run stats. A stopped or killed run never gets a snapshot.
+- `GET /api/v1/runs/{id}/events` publishes `run.state` on every status change and `stats.snapshot` every 2 s while the run is in flight, plus the final one, with a `: heartbeat` comment every 10 s. `step.ok`, `step.drop` and `iteration.done` are never emitted, and `Last-Event-ID` is ignored.
+- Run stats are live: the launcher streams k6's JSON output (`--out json=<named pipe>`, `internal/run/k6stream.go`) into `stats.LiveRun`, which feeds the per-run `zeus_*` series and an interim snapshot (`"final": false`). The final snapshot comes from `--summary-export` (`"source": "k6_summary"`); a stopped or failed run keeps the stream totals instead (`"source": "k6_stream"`).
+- Runs are never evicted (`run.Store.Delete` has no caller), so run records, snapshots and `run_id`-labelled series grow until zeus restarts.
 - A k6 threshold breach (exit 99, which includes the engine's `dropped_iterations == 0` guard) is a `completed` run with reason `thresholds breached`, not `failed`. Nothing downstream gates on dropped iterations: manteion's verdict does not check them, and nobody re-runs a phase because of them.
 - `requests_dropped` in the stats is k6's dropped iterations (load the executor could not deliver), not failed requests. HTTP failures are `requests_sent - requests_ok`; manteion `feat/atropos-daemon` stores that as a phase's `error_count` and keeps `requests_dropped` only in `raw_metrics`.
 - Restarting zeus forgets every run, attack and dataset. A pre-restart run then answers 404, and manteion fails its phase on the next poll ("zeus no longer knows run ..."). A pre-restart attack answers 404 too, but manteion's poller treats that as transient, so a phase driven only by attacks hangs for at least 30 minutes. A dataset manteion falls back to by id is gone too.
@@ -56,12 +57,12 @@ go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k
 - Nothing calls `service-beds/scripts/reset-online-boutique-state.sh` between phases, whatever older docs say.
 - `GET /api/v1/metrics` (`zeus_*`) is not scraped by the lab's Prometheus.
 - The README's "Deploy" section (k6 0.49 image, a container on VM2) is stale: the `Dockerfile` copies k6 from `grafana/k6:0.55.2`, and the engine assets need 0.55 or newer. `kubernetes-manifests/zeus.yaml` names the bare image `zeus`; `service-beds/scripts/lab-up.sh` sets the tag when it builds and deploys, and is the only way to deploy these manifests (a direct `kubectl apply -k` deploys an untagged image that cannot be pulled). The builder stage cross-compiles, and the lab build stages a `vendor/` tree (git-ignored) so the image build fetches no modules.
-- `docs/api-contract.md` is wrong in places (the SSE types, stats on stop, `ttl_s: 0`, the stats shape). The code is authoritative.
+- `docs/api-contract.md` was revised with the live-stats work but has been wrong before (`ttl_s: 0` among others). The code is authoritative.
 
 ## Conventions
 
 - Runs must stay open-loop (`constant-arrival-rate`): the same workflow, dataset, rate and duration must produce the same offered load whatever atropos is doing in the target, because cross-phase latency deltas depend on it.
-- Use `internal/id` for new ids, never ad-hoc UUIDs. Never add `meta_trace_id` as a Prometheus label; `run_id` is labelled only while a run is active.
+- Use `internal/id` for new ids, never ad-hoc UUIDs. Never add `meta_trace_id` as a Prometheus label.
 - New k6 engine features ship with a fixture under `k6/flows/_example/`.
 - Commits use conventional-commit subjects with a scope (`fix(run): ...`); one commit per request, files staged by name. PR titles use `[zeus-go] <Title>`. The owner manages branches and merges, so do not push or open pull or merge requests unless asked; when asked to push, use `github`.
 - `docs/` describes current reality only. Brainstorming specs and implementation plans stay local under `docs/superpowers/`, which is not gitignored here: do not commit them.
