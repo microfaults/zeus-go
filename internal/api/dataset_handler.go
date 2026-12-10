@@ -74,10 +74,12 @@ func (s *Server) handleCreateDataset(w http.ResponseWriter, r *http.Request) {
 //
 // @Summary      Upload dataset rows (NDJSON)
 // @Description  Streams NDJSON pool batches into the dataset. Each line is
-// @Description  {"pool":"<name>","rows":[{...},...]}. The endpoint is lenient: per-line decode
-// @Description  errors are collected and returned in the response body but do not abort the
-// @Description  ingest. The response envelope contains ingested (per-pool counts), total
-// @Description  (rows accepted), and an optional errors array.
+// @Description  {"pool":"<name>","rows":[{...},...]}. A line with a field of the wrong type
+// @Description  is reported in errors and skipped, and the ingest goes on. A line that is not
+// @Description  valid JSON (a stray bracket or a truncated last line, for example) is reported
+// @Description  in errors and ends the ingest; rows from earlier lines are kept. Both answer
+// @Description  200. The response envelope contains ingested (per-pool counts), total (rows
+// @Description  accepted), and an optional errors array.
 // @Tags         datasets
 // @Accept       application/x-ndjson
 // @Produce      json
@@ -264,4 +266,34 @@ func (s *Server) handleDeleteDataset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleDatasetContent returns the full dataset as the flat pool map the k6
+// engine consumes: {"<pool>": [ {row}, ... ], ...}. This is the endpoint the
+// launcher passes as ZEUS_DATASET_ENDPOINT (engine setup() JSON.parses the
+// body and indexes it as data.<pool>). Distinct from /sample (one pool,
+// capped) and /{id} (metadata only) -- neither has the shape the engine
+// wants. No row cap: a run needs the whole pool, and datasets are already
+// size-bounded at ingest.
+//
+// @Summary      Dataset content (engine shape)
+// @Description  Returns the full { "<pool>": [rows...] } map the k6 engine consumes.
+// @Tags         datasets
+// @Produce      json
+// @Param        id   path      string  true  "Dataset ID"
+// @Success      200  {object}  map[string]any  "pool -> rows"
+// @Failure      404  {object}  api.ErrorResponse  "dataset not found"
+// @Router       /datasets/{id}/content [get]
+func (s *Server) handleDatasetContent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ds, ok := s.deps.Datasets.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "dataset not found: "+id)
+		return
+	}
+	out := make(map[string][]map[string]any, len(ds.Pools))
+	for name, pool := range ds.Pools {
+		out[name] = pool.Rows
+	}
+	writeJSON(w, http.StatusOK, out)
 }

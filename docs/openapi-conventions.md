@@ -4,7 +4,8 @@ All Go handlers in this repo use [swaggo/swag](https://github.com/swaggo/swag) v
 
 ## Toolchain
 
-- `swag` v2.0.0-rc5 (pinned; v2.0.0 has not been released yet). Install with `go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc5`. Note: `swag --version` self-reports `v2.0.0` regardless of which v2 RC is installed; trust the `go install` command pin (`@v2.0.0-rc5`), not the binary's banner.
+- `swag` v2.0.0-rc6 (pinned; v2.0.0 has not been released yet). Install with `go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`, using Go 1.27 so the parser accepts the module's standard library. Note: `swag --version` self-reports `v2.0.0` regardless of which v2 RC is installed; check `go version -m $(which swag)` or trust the `go install` command pin (`@v2.0.0-rc6`), not the binary's banner.
+- rc6 emits each `@Param ... body` schema as a plain `$ref` to the named component (no `oneOf` wrapper).
 - The general-info annotations use swag v2's `@servers.url` / `@servers.description` directives (paired by ordinal position) rather than the deprecated `@host` / `@BasePath` / `@schemes` triplet. Re-evaluate the syntax once swag publishes a stable v2.0.0.
 - The post-processor at `scripts/strip-empty-externaldocs.py` strips empty `externalDocs:` blocks emitted by swag v2.0.x; remove this once swag publishes a release that omits empty stubs.
 - Specs are committed at `docs/swagger.{yaml,json}` and validated in CI on pushes to `main`/`develop`.
@@ -30,8 +31,8 @@ All Go handlers in this repo use [swaggo/swag](https://github.com/swaggo/swag) v
 `/runs/{run_id}/events` is the SSE endpoint:
 
 - `@Produce text/event-stream`
-- Event types are listed in the `@Description` text (`step.ok`, `step.drop`, `iteration.done`, `phase.transition`).
-- `Last-Event-ID` header is supported for resumable streams; document via `@Param Last-Event-ID header string false "..."`.
+- Event types are listed in the `@Description` text (`run.state`, `stats.snapshot`), along with the heartbeat comment.
+- `Last-Event-ID` is not honored (events carry no id); say so in the `@Description` rather than declaring the header as a parameter.
 
 ## Health endpoints
 

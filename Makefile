@@ -6,8 +6,8 @@
 #
 # Requirements:
 #   - swag v2 binary on PATH; install with:
-#       go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc5
-#     (v2.0.0 has not been released yet; rc5 is the latest pre-release.)
+#       go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6
+#     (v2.0.0 has not been released yet; rc6 is the latest pre-release.)
 #   - python3 with pyyaml for the post-processor
 #       Linux:  apt-get install python3-yaml  (or your distro's equivalent)
 #       macOS:  brew install pyyaml           (or pip install --user --break-system-packages pyyaml)
