@@ -25,21 +25,22 @@ Remotes: `github` (github.com/microfaults, public) is the primary remote; `origi
 
 ## Commands
 
-These mirror `.gitlab-ci.yml` and the `Makefile`.
+These mirror `.github/workflows/ci.yml` and the `Makefile`.
 
 ```bash
 gofmt -l .                      # CI fails if this prints anything
 go vet ./...
 go build ./...                  # also: make build
 go test ./...                   # also: make test
-go test -race -count=1 ./...    # CI runs this on main/develop only
+go test -race -count=1 ./...    # CI's race job
 make openapi                    # regenerate docs/swagger.{yaml,json}
 make openapi-check              # regenerate, then fail on a diff (CI gate)
 ./scripts/smoke.sh              # wire-contract smoke test against a running zeus (ZEUS=http://127.0.0.1:8080 by default)
 go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k6 0.55 or newer on PATH
 ```
 
-- The module targets Go 1.27 (`go 1.27.3` in `go.mod`; CI and the Dockerfile builder use `golang:1.27` images). `make openapi` needs `swag` v2.0.0-rc6 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`), built with Go 1.27 so its parser accepts the 1.27 standard library, and python3 with PyYAML.
+- CI is GitHub Actions on Blacksmith runners (`.github/workflows/ci.yml`), on pull requests and on pushes to `main` and `develop`; `.gitlab-ci.yml` is the legacy pipeline of the old `origin` remote. Its jobs are `verify`, `race`, `openapi` and `image` (a build of the `Dockerfile` that pushes nothing, skipped for pull requests from forks).
+- The module targets Go 1.27 (`go 1.27.3` in `go.mod`; CI installs the version `go.mod` names and the Dockerfile builder uses a `golang:1.27` image). `make openapi` needs `swag` v2.0.0-rc6 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`), built with Go 1.27 so its parser accepts the 1.27 standard library, and python3 with PyYAML.
 - Every handler needs full swag annotations (`docs/openapi-conventions.md`); CI fails when the committed spec is stale.
 - `scripts/smoke.sh`'s examples point at the retired VM IPs; pass `ZEUS` and `TARGET` explicitly.
 
