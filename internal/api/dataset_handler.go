@@ -74,10 +74,12 @@ func (s *Server) handleCreateDataset(w http.ResponseWriter, r *http.Request) {
 //
 // @Summary      Upload dataset rows (NDJSON)
 // @Description  Streams NDJSON pool batches into the dataset. Each line is
-// @Description  {"pool":"<name>","rows":[{...},...]}. The endpoint is lenient: per-line decode
-// @Description  errors are collected and returned in the response body but do not abort the
-// @Description  ingest. The response envelope contains ingested (per-pool counts), total
-// @Description  (rows accepted), and an optional errors array.
+// @Description  {"pool":"<name>","rows":[{...},...]}. A line with a field of the wrong type
+// @Description  is reported in errors and skipped, and the ingest goes on. A line that is not
+// @Description  valid JSON (a stray bracket or a truncated last line, for example) is reported
+// @Description  in errors and ends the ingest; rows from earlier lines are kept. Both answer
+// @Description  200. The response envelope contains ingested (per-pool counts), total (rows
+// @Description  accepted), and an optional errors array.
 // @Tags         datasets
 // @Accept       application/x-ndjson
 // @Produce      json
