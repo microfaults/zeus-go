@@ -18,7 +18,7 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -o /zeus ./cmd/zeus
 # "SyntaxError: Unexpected token" at load time -- every run dies on exit 107
 # before a single request. 0.52 replaced Babel/goja with Sobek, which parses
 # them natively.
-FROM grafana/k6:0.55.2 AS k6
+FROM grafana/k6:2.4.0 AS k6
 
 FROM alpine:3.25
 # curl and jq serve the bootstrap container (kubernetes-manifests/bootstrap.sh),
