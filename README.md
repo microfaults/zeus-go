@@ -256,6 +256,31 @@ docs/                  DSL reference, API contract, OpenAPI spec, assets
 scripts/               smoke test, OpenAPI post-processor, release version arithmetic
 ```
 
+## Documentation
+
+| Doc | What it covers |
+|---|---|
+| [`docs/workflow-dsl-v2.md`](docs/workflow-dsl-v2.md) | The DSL v2 schema: node types, extract scoping, variant semantics and the `data_schema` handshake with datasets |
+| [`docs/api-contract.md`](docs/api-contract.md) | The contract with manteion in prose, including the run lifecycle state machine |
+| [`docs/swagger.yaml`](docs/swagger.yaml) | The generated OpenAPI spec, with every route and schema (`docs/swagger.json` is the same spec) |
+| [`docs/openapi-conventions.md`](docs/openapi-conventions.md) | How handlers are annotated for `swag`, and the pinned toolchain |
+| [`docs/examples/deathstarbench-social-network.md`](docs/examples/deathstarbench-social-network.md) | A worked DSL v2 workflow against DeathStarBench's Social Network, with parallel fan-out and weighted body variants |
+| [`docs/cleanup-legacy-k6.md`](docs/cleanup-legacy-k6.md) | The handoff spec for the move from the old k6 scripts to DSL v2. Read it as history |
+
+## Status and roadmap
+
+The workflow engine, run lifecycle, live stats, dataset store and vegeta attacks described above are
+in use in the lab. These gaps are open:
+
+- Nothing is persisted. A restart forgets every workflow, run, dataset and attack, and the lab's
+  `bootstrap` container restores only the demo dataset and workflow.
+- Runs are never evicted, so run records, snapshots and the `run_id`-labelled Prometheus series
+  grow until zeus restarts.
+- `variant_distribution` in run stats and `service` in attack results are never filled.
+- Attacks emit no metrics on how well `dedup_bypass` worked, such as unique keys or collisions.
+- Live stats need a named pipe, so they are Unix only.
+- `k6/scripts/lib/personas.js` is left over from the old engine. Nothing imports it.
+
 ## Licence and attribution
 
 A research project of the UCSC Faults Lab, documented as the execution plane in Part II of the
