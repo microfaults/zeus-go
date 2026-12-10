@@ -3,8 +3,8 @@
 # asserts the wire contract field-by-field. Exits non-zero on the first mismatch.
 #
 #   scripts/smoke.sh                                  # local zeus on :8080
-#   ZEUS=http://128.114.54.72:8080 scripts/smoke.sh   # against VM2
-#   TARGET=http://128.114.54.71:31785/ scripts/smoke.sh  # attack a real SUT (VM1 frontend)
+#   ZEUS=http://<zeus-host>:8080 scripts/smoke.sh   # another zeus
+#   TARGET=http://<frontend-host>:<port>/ scripts/smoke.sh  # attack a real target
 #
 # The attack carries run_ref (as manteion's orchestrator does) to assert zeus no
 # longer 400s on it, and 201 (not 202) so manteion's StartAttack accepts it.

@@ -1,5 +1,9 @@
 # zeus-go
 
+<p align="center">
+  <img src="docs/assets/zeus.png" alt="The Go gopher dressed as Zeus, holding a lightning bolt" width="220">
+</p>
+
 zeus is the load generator of faults-lab, the execution plane that does what the control plane
 (manteion) tells it to. It runs workflow runs: each run is one supervised [k6](https://k6.io)
 subprocess that walks a DSL v2 flow at a constant arrival rate. It also fires
@@ -9,19 +13,35 @@ flight.
 All state is in memory. Workflows, runs, datasets, attacks and stats live as long as the process
 and are gone after a restart.
 
+## Build, run and test
+
+The module targets Go 1.27 (`go 1.27.3` in `go.mod`).
+
+```bash
+go build ./...                # or: make build
+go vet ./...
+go test ./...                 # or: make test
+go test -race -count=1 ./...
+go run ./cmd/zeus             # listens on :8080; real runs need k6 0.55+ on PATH
+./scripts/smoke.sh            # wire-contract smoke test against a running zeus
+```
+
+The tests need no k6: they point `ZEUS_K6_BIN` at a shell-script stand-in from `internal/k6fake`.
+Live stats rely on a named pipe, so they work on Unix only. On other platforms a run still executes
+and finalizes from the summary export.
+
+`scripts/smoke.sh` registers a workflow and fires a two-second attack. It reads `ZEUS` (default
+`http://127.0.0.1:8080`) and `TARGET` (default: zeus's own status endpoint).
+
+`make openapi` regenerates the spec, and `make openapi-check` regenerates it and fails if the
+committed files differ. Both need `swag` v2.0.0-rc6
+(`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`) and python3 with PyYAML. Every handler
+needs full swag annotations; see [`docs/openapi-conventions.md`](docs/openapi-conventions.md).
+
 ## Where it sits
 
-faults-lab is five repositories that form one system:
-
-- `atropos-go`: the Go SDK embedded in each service (faults, cache-box record and replay,
-  OpenTelemetry), plus the `atroposd` sidecar and the `atropos-agent` node agent.
-- `manteion-go`: the control plane, in Go with Postgres. It holds rules and experiments and runs
-  experiment phases.
-- `zeus-go`: this repository.
-- `service-beds`: the measured system, a Go port of Google's Online Boutique with atropos embedded.
-- `manteion-ui`: the React operator console for manteion.
-
-manteion calls zeus over HTTP to start and stop load, and zeus sends that load to the bed. zeus
+zeus is one of the five faults-lab repositories. `manteion-go`, the control plane, calls zeus over
+HTTP to start and stop load, and zeus sends that load to `service-beds`, the measured system. zeus
 never talks to atropos. Its only link to it is the W3C Baggage it attaches to every request (see
 [The k6 engine](#the-k6-engine)).
 
@@ -32,10 +52,9 @@ never talks to atropos. Its only link to it is the W3C Baggage it attaches to ev
    mints one only if the document has none, so a caller can keep its own id. A document that fails
    validation is refused with 400.
 2. `POST /api/v1/workflows/{id}/runs` creates the run and answers 202 with `run_id`, `status`,
-   `meta_trace_id`, `k6_job_name` and `started_at`. The request carries the per-run settings:
-   `rate_rps`, `vus`, `duration_s`, `persona`, `dataset_id` or `dataset_inline`, `workflow_label`,
-   `meta_trace_id`, `experiment_id`, `labels`, and optionally its own `run_id`. The run document
-   served by `GET /api/v1/runs/{run_id}` names the same id `id`.
+   `meta_trace_id`, `k6_job_name` and `started_at`. The request carries the per-run settings,
+   chiefly `rate_rps`, `vus`, `duration_s`, `persona` and a dataset; `docs/swagger.yaml` lists
+   every field. The run document served by `GET /api/v1/runs/{run_id}` names the same id `id`.
 3. zeus stages the workflow document at `$ZEUS_K6_DIR/flows/zeus-runs/<run_id>.json` and starts
    `k6 run runner.js` in `ZEUS_K6_DIR`, passing the flow, persona, rate, VUs, duration, base URL,
    dataset endpoint and correlation ids as `-e` variables.
@@ -83,10 +102,9 @@ live edge.
 
 ### Run stats
 
-A snapshot carries `run_id`, `workflow_id`, `status`, `final`, `source`, `duration`, `iterations`,
-`requests_sent`, `requests_ok`, `requests_dropped`, `active_vus`, `latency_p50`, `latency_p95`,
-`latency_p99`, `updated_at` and, on final snapshots, `finalized_at`. Durations and latencies are
-integers in nanoseconds.
+A snapshot carries the run's request counters and its p50, p95 and p99 latencies; the schema is
+in `docs/swagger.yaml`. Durations and latencies are integers in nanoseconds. Three fields need
+explaining.
 
 `requests_dropped` is k6's dropped iterations, meaning load the executor could not deliver. It does
 not count failed requests; HTTP failures are `requests_sent - requests_ok`. `active_vus` is filled
@@ -141,22 +159,22 @@ users). `-users N` sets the user count; `-format ndjson` (the default) writes th
 
 ## HTTP surface
 
-All paths are under `/api/v1` unless shown otherwise.
+Everything is under `/api/v1`. The OpenAPI spec, generated from handler annotations into
+`docs/swagger.yaml` and `docs/swagger.json`, lists every endpoint and schema.
 
-| Group | Endpoints |
-|---|---|
-| Workflows | `POST`, `GET /workflows`; `GET`, `DELETE /workflows/{id}`; `POST /workflows/validate` (stateless); `POST /workflows/{id}/validate` (against a dataset) |
-| Runs | `POST`, `GET /workflows/{id}/runs`; `GET /runs`; `GET`, `DELETE /runs/{run_id}`; `GET /runs/{run_id}/events` (SSE); `GET /runs/{run_id}/stats` |
-| Datasets | `POST`, `GET /datasets`; `GET`, `DELETE /datasets/{id}`; `POST /datasets/{id}/upload` (NDJSON); `GET /datasets/{id}/sample`; `GET /datasets/{id}/content` |
-| Attacks | `POST`, `GET /attacks`; `GET`, `DELETE /attacks/{id}`; `GET /attacks/{id}/result`; `GET /attacks/{id}/stats` |
-| Ops | `GET /status`; `GET /metrics` (Prometheus, `zeus_*`); `GET /metrics/summary`; `GET /healthz` and `GET /readyz`, each also served at the root without the prefix |
+| Resource | Root | What a caller does there |
+|---|---|---|
+| Workflows | `/workflows` | Register and validate DSL v2 documents |
+| Runs | `/workflows/{id}/runs`, `/runs/{run_id}` | Start, stop and inspect runs; follow `/events` (SSE) and `/stats` |
+| Datasets | `/datasets` | Create a dataset, upload NDJSON rows; k6 reads `/content` |
+| Attacks | `/attacks` | Start and stop vegeta attacks, read their results |
+| Ops | `/status`, `/metrics` | Status and Prometheus series (`zeus_*`); `/healthz` and `/readyz` are also served at the root |
 
 An attack needs `target.url`, `rate` and `duration_s`. It can also randomize a header or a query
 parameter per request (`dedup_bypass`) to get past idempotency deduplication in the target.
 
-The OpenAPI spec is generated from handler annotations into `docs/swagger.yaml` and
-`docs/swagger.json`. [`docs/api-contract.md`](docs/api-contract.md) describes the contract in
-prose; where it and the code disagree, the code is authoritative.
+[`docs/api-contract.md`](docs/api-contract.md) describes the contract in prose; where it and the
+code disagree, the code is authoritative.
 
 ## Configuration
 
@@ -169,33 +187,6 @@ prose; where it and the code disagree, the code is authoritative.
 
 Per-run settings arrive in the run-create request and reach k6 as `-e` variables. zeus does not
 read them from its own environment.
-
-## Build, run and test
-
-The module targets Go 1.27 (`go 1.27.3` in `go.mod`).
-
-```bash
-go build ./...                # or: make build
-go vet ./...
-go test ./...                 # or: make test
-go test -race -count=1 ./...
-go run ./cmd/zeus             # listens on :8080; real runs need k6 0.55+ on PATH
-./scripts/smoke.sh            # wire-contract smoke test against a running zeus
-```
-
-The tests need no k6: they point `ZEUS_K6_BIN` at a shell-script stand-in from `internal/k6fake`.
-Live stats rely on a named pipe, so they work on Unix only. On other platforms a run still executes
-and finalizes from the summary export.
-
-`scripts/smoke.sh` registers a workflow and fires a two-second attack. It reads `ZEUS` (default
-`http://127.0.0.1:8080`) and `TARGET` (default: zeus's own status endpoint). The example addresses
-in its header comment are out of date, so pass both explicitly when testing anything but a local
-zeus.
-
-`make openapi` regenerates the spec, and `make openapi-check` regenerates it and fails if the
-committed files differ. Both need `swag` v2.0.0-rc6
-(`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`) and python3 with PyYAML. Every handler
-needs full swag annotations; see [`docs/openapi-conventions.md`](docs/openapi-conventions.md).
 
 ## Continuous integration and releases
 
@@ -261,11 +252,11 @@ internal/id/           random hex ids
 internal/k6fake/       stand-in k6 executable for tests
 k6/                    runner.js, engine scripts, flows, personas
 kubernetes-manifests/  Deployment, Service, bootstrap script
-docs/                  DSL reference, API contract, OpenAPI spec
-scripts/               smoke test, OpenAPI post-processor
+docs/                  DSL reference, API contract, OpenAPI spec, assets
+scripts/               smoke test, OpenAPI post-processor, release version arithmetic
 ```
 
-## Status
+## Licence and attribution
 
 A research project of the UCSC Faults Lab, documented as the execution plane in Part II of the
 master's project report *Safe Evolution and Interventional Fault Attribution in Microservice
