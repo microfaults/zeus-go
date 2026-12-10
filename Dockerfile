@@ -20,7 +20,7 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -o /zeus ./cmd/zeus
 # them natively.
 FROM grafana/k6:0.55.2 AS k6
 
-FROM alpine:3.21
+FROM alpine:3.25
 # curl and jq serve the bootstrap container (kubernetes-manifests/bootstrap.sh),
 # which runs from this same image.
 RUN apk --no-cache add ca-certificates curl jq
