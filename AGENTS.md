@@ -21,7 +21,7 @@ The lab is a single-node k3s on a home-LAN box at `10.0.0.250`. Since 2026-11-18
 
 The cross-repo knowledge base is `faults-lab/docs` (not under git). `research/` is still valid background. `ONBOARDING-TLDR.md`, `STATUS-2026-08-19.md`, `design/DESIGN-CALLS-cachebox-2026-07-30.md` and the generated `api/` pages predate the pull-based desired-state protocol and the new host; read them as history.
 
-Remotes: `github` (github.com/microfaults, public) is the primary remote; `origin` (git.ucsc.edu) is legacy.
+Remote: `github` (github.com/microfaults, public).
 
 ## Commands
 
@@ -39,7 +39,8 @@ make openapi-check              # regenerate, then fail on a diff (CI gate)
 go run ./cmd/zeus               # listens on :8080 (ZEUS_ADDR); real runs need k6 0.55 or newer on PATH
 ```
 
-- CI is GitHub Actions on Blacksmith runners (`.github/workflows/ci.yml`), on pull requests and on pushes to `main` and `develop`; `.gitlab-ci.yml` is the legacy pipeline of the old `origin` remote. Its jobs are `verify`, `race`, `openapi` and `image` (a build of the `Dockerfile` that pushes nothing, skipped for pull requests from forks).
+- CI is GitHub Actions on Blacksmith runners. `.github/workflows/checks.yml` holds the jobs: `verify` (which also runs `scripts/test-next-version.sh`), `race`, `openapi` and `image` (a build of the `Dockerfile` that pushes nothing, skipped for pull requests from forks). `ci.yml` runs them on arm64 for every pull request and every push to `develop`. `ci-x64.yml` runs them on x64 only for a pull request labelled `ci:x64` or when started by hand.
+- `release.yml` runs on every push to `main`: the checks, then a linux/amd64 image pushed to `ghcr.io/microfaults/zeus-go`, then a `vX.Y.Z` tag and GitHub release. The merged pull request's labels pick the bump: none is a minor, `release:major` a major, `release:patch` a patch, `release:skip` no release. The workflow owns the version tags.
 - The module targets Go 1.27 (`go 1.27.3` in `go.mod`; CI installs the version `go.mod` names and the Dockerfile builder uses a `golang:1.27` image). `make openapi` needs `swag` v2.0.0-rc6 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`), built with Go 1.27 so its parser accepts the 1.27 standard library, and python3 with PyYAML.
 - Every handler needs full swag annotations (`docs/openapi-conventions.md`); CI fails when the committed spec is stale.
 - `scripts/smoke.sh`'s examples point at the retired VM IPs; pass `ZEUS` and `TARGET` explicitly.

@@ -197,13 +197,33 @@ committed files differ. Both need `swag` v2.0.0-rc6
 (`go install github.com/swaggo/swag/v2/cmd/swag@v2.0.0-rc6`) and python3 with PyYAML. Every handler
 needs full swag annotations; see [`docs/openapi-conventions.md`](docs/openapi-conventions.md).
 
-## Continuous integration
+## Continuous integration and releases
 
-`.github/workflows/ci.yml` runs on [Blacksmith](https://www.blacksmith.sh) runners for every pull
-request and every push to `main` or `develop`. Its jobs are `verify` (gofmt, `go vet`, `go build`,
-`go test`), `race` (`go test -race`), `openapi` (`make openapi-check`) and `image`, which builds the
-`Dockerfile` and pushes nothing. `image` is skipped for pull requests from forks because it writes
-to a shared layer cache. Actions are pinned by commit and Dependabot proposes the updates.
+The workflows run on [Blacksmith](https://www.blacksmith.sh) runners. `checks.yml` holds the jobs:
+`verify` (gofmt, `go vet`, `go build`, `go test`), `race` (`go test -race`), `openapi`
+(`make openapi-check`) and `image`, which builds the `Dockerfile` and pushes nothing. `image` is
+skipped for pull requests from forks because it writes to a shared layer cache.
+
+| Workflow | Runs on | Runners |
+|---|---|---|
+| `ci.yml` | every pull request, every push to `develop` | arm64 |
+| `ci-x64.yml` | pull requests labelled `ci:x64`, or started by hand | x64 |
+| `release.yml` | every push to `main` | arm64 checks, x64 image |
+
+`release.yml` turns each merge to `main` into a release. It runs the checks, pushes a linux/amd64
+image to `ghcr.io/microfaults/zeus-go` tagged with the version and `latest`, then creates the
+`vX.Y.Z` tag and a GitHub release with generated notes. The merged pull request's labels pick the
+version:
+
+| Label | Bump | Example |
+|---|---|---|
+| none | minor | `v0.3.1` to `v0.4.0` |
+| `release:major` | major | `v0.3.1` to `v1.0.0` |
+| `release:patch` | patch | `v0.3.1` to `v0.3.2` |
+| `release:skip` | no release | |
+
+Actions are pinned by commit. Dependabot proposes updates to them, to the Go modules and to the
+`Dockerfile` base images, as pull requests against `develop`.
 
 ## Deploy
 
@@ -249,4 +269,4 @@ scripts/               smoke test, OpenAPI post-processor
 
 A research project of the UCSC Faults Lab, documented as the execution plane in Part II of the
 master's project report *Safe Evolution and Interventional Fault Attribution in Microservice
-Meshes* (2026). Not licensed for external use.
+Meshes* (2026). Licensed under the [Apache License 2.0](LICENSE).
